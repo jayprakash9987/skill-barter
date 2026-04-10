@@ -4,6 +4,9 @@ const User = require('../models/User');
 const { getIO } = require('../socket');
 const logger = require('../utils/logger');
 
+const isUserBlocked = (blockedUsers = [], targetUserId) =>
+    blockedUsers.some((blockedUserId) => blockedUserId.toString() === targetUserId);
+
 // @desc    Get chat history for a match
 // @route   GET /api/chat/:matchId
 // @access  Private
@@ -115,11 +118,11 @@ exports.sendMessage = async (req, res, next) => {
             User.findById(recipientId).select('blockedUsers')
         ]);
 
-        if (senderUser.blockedUsers && senderUser.blockedUsers.includes(recipientId)) {
+        if (isUserBlocked(senderUser?.blockedUsers, recipientId)) {
             return res.status(403).json({ success: false, error: 'You cannot send messages to a blocked user' });
         }
 
-        if (recipientUser.blockedUsers && recipientUser.blockedUsers.includes(userId)) {
+        if (isUserBlocked(recipientUser?.blockedUsers, userId)) {
             return res.status(403).json({ success: false, error: 'You have been blocked by this user' });
         }
 

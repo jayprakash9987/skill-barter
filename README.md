@@ -39,7 +39,7 @@ learnix/
 
 1. **Clone the repository**:
    ```bash
-   git clone https://github.com/Divyansh0-05/learnix.git
+   git clone https://github.com/jayprakash9987/skill-barter.git
    cd learnix
    ```
 

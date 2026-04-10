@@ -4,6 +4,9 @@ const Match = require('../models/Match');
 const Chat = require('../models/Chat');
 const logger = require('../utils/logger');
 
+const isUserBlocked = (blockedUsers = [], targetUserId) =>
+    blockedUsers.some((blockedUserId) => blockedUserId.toString() === targetUserId);
+
 let io;
 const userSockets = new Map(); // userId -> Set of socket IDs
 
@@ -183,6 +186,23 @@ function setupChatHandlers(socket) {
                 return socket.emit('error', { message: 'Not authorized' });
             }
 
+            const recipientId = match.user1.toString() === socket.userId
+                ? match.user2.toString()
+                : match.user1.toString();
+
+            const [senderUser, recipientUser] = await Promise.all([
+                User.findById(socket.userId).select('blockedUsers'),
+                User.findById(recipientId).select('blockedUsers')
+            ]);
+
+            if (isUserBlocked(senderUser?.blockedUsers, recipientId)) {
+                return socket.emit('error', { message: 'You cannot send messages to a blocked user', tempId });
+            }
+
+            if (isUserBlocked(recipientUser?.blockedUsers, socket.userId)) {
+                return socket.emit('error', { message: 'You have been blocked by this user', tempId });
+            }
+
             // Save message to database
             const newMessage = await Chat.create({
                 match: matchId,
@@ -201,10 +221,6 @@ function setupChatHandlers(socket) {
 
             // Emit to match room
             io.to(`match:${matchId}`).emit('new_message', { ...messageObj, tempId });
-
-            const recipientId = match.user1.toString() === socket.userId
-                ? match.user2.toString()
-                : match.user1.toString();
 
             // Emit notification to specific user
             io.to(`user:${recipientId}`).emit('new_message_notification', {
